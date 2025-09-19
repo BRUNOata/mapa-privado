@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Mapa — Unificado (pontos vermelhos + sua localização verde)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<style>
+  html, body, #map { height:100%; margin:0; }
+  .legend {
+    position: absolute; top: 10px; left: 10px; background:#fff; padding:8px 10px;
+    border-radius:10px; border:1px solid #ddd; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; font-size:13px;
+    box-shadow:0 6px 20px rgba(0,0,0,.15);
+    z-index: 500;
+  }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  .dot.red { background:#d22; }
+  .dot.green { background:#00a651; border:2px solid #fff; box-shadow:0 0 0 2px #00a651; }
+  .warn { position:absolute; right:10px; top:10px; background:#fff3cd; border:1px solid #ffeeba; padding:8px 10px; border-radius:10px; font-size:12px; z-index: 500; }
+  .locbtn {
+    position: absolute; right: 12px; bottom: 12px; background:#00a651; color:#fff; border:none;
+    border-radius:999px; padding:12px 16px; font-weight:800; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.25);
+    z-index: 600; letter-spacing: .3px;
+  }
+  .locbtn:hover { filter: brightness(0.95); }
+  .status {
+    position:absolute; left:10px; bottom:10px; background:#fff; border:1px solid #ddd; border-radius:10px; padding:6px 10px;
+    font-size:12px; color:#333; box-shadow:0 6px 20px rgba(0,0,0,.12); z-index: 500;
+  }
+  /* efeito de destaque pulsante na sua localização */
+  .pulse {
+    animation: pulse 1.8s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(0,166,81,0.55); }
+    70% { box-shadow: 0 0 0 16px rgba(0,166,81,0); }
+    100% { box-shadow: 0 0 0 0 rgba(0,166,81,0); }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="legend"><span class="dot red"></span> Alvos (bolinhas vermelhas) &nbsp;|&nbsp; <span class="dot green"></span> Sua localização (bolinha verde)</div>
+<div id="httpsWarn" class="warn" style="display:none">Abra em <b>HTTPS</b> (ou localhost) para ativar localização.</div>
+<button id="locbtn" class="locbtn">ATIVAR MINHA LOCALIZAÇÃO</button>
+<div id="status" class="status" style="display:none"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const DATA = [{"matricula": "142316-9", "origem": "ARQ-1.xlsx", "lat": -21.2908491, "lon": -50.34144}, {"matricula": "161983-2", "origem": "ARQ-1.xlsx", "lat": -21.2255594, "lon": -50.4577762}, {"matricula": "240948-0", "origem": "ARQ-1.xlsx", "lat": -21.2085163, "lon": -50.4543085}, {"matricula": "248418-6", "origem": "ARQ-1.xlsx", "lat": -21.2632846, "lon": -50.3145575}, {"matricula": "262482-3", "origem": "ARQ-1.xlsx", "lat": -21.2936401, "lon": -50.3220114}, {"matricula": "303766-0", "origem": "ARQ-1.xlsx", "lat": -21.200399, "lon": -50.476572}, {"matricula": "322356-7", "origem": "ARQ-1.xlsx", "lat": -21.411702, "lon": -50.081823}, {"matricula": "338207-4", "origem": "ARQ-1.xlsx", "lat": -21.2856019, "lon": -50.3281451}, {"matricula": "437266-0", "origem": "ARQ-1.xlsx", "lat": -20.4307417, "lon": -51.3478781}, {"matricula": "502378-3", "origem": "ARQ-1.xlsx", "lat": -21.2324201, "lon": -50.4532873}, {"matricula": "545388-1", "origem": "ARQ-1.xlsx", "lat": -21.207992, "lon": -50.4390225}, {"matricula": "565854-7", "origem": "ARQ-1.xlsx", "lat": -21.4351336, "lon": -50.0709916}, {"matricula": "580829-0", "origem": "ARQ-1.xlsx", "lat": -21.6772851, "lon": -50.3310372}, {"matricula": "582601-1", "origem": "ARQ-1.xlsx", "lat": -21.177999, "lon": -50.4597539}, {"matricula": "622563-5", "origem": "ARQ-1.xlsx", "lat": -21.1908159, "lon": -50.4263777}, {"matricula": "659120-0", "origem": "ARQ-1.xlsx", "lat": -21.187279, "lon": -50.4809169}, {"matricula": "661052-1", "origem": "ARQ-1.xlsx", "lat": -21.2705786, "lon": -50.6495775}, {"matricula": "665478-4", "origem": "ARQ-1.xlsx", "lat": -21.2150991, "lon": -50.4167497}, {"matricula": "688355-7", "origem": "ARQ-1.xlsx", "lat": -21.207992, "lon": -50.4390225}, {"matricula": "716388-4", "origem": "ARQ-1.xlsx", "lat": -21.1863779, "lon": -50.4802435}, {"matricula": "716453-6", "origem": "ARQ-1.xlsx", "lat": -21.1474715, "lon": -51.0971489}, {"matricula": "729052-1", "origem": "ARQ-1.xlsx", "lat": -21.3053618, "lon": -50.3792252}, {"matricula": "748158-3", "origem": "ARQ-1.xlsx", "lat": -21.1363998, "lon": -51.1054785}, {"matricula": "749934-6", "origem": "ARQ-1.xlsx", "lat": -21.4318521, "lon": -50.0895443}, {"matricula": "770078-4", "origem": "ARQ-1.xlsx", "lat": -21.4097133, "lon": -50.0541628}, {"matricula": "775322-1", "origem": "ARQ-1.xlsx", "lat": -21.2230369, "lon": -50.8666375}, {"matricula": "782497-2", "origem": "ARQ-1.xlsx", "lat": -21.1503201, "lon": -51.1080015}, {"matricula": "819722-0", "origem": "ARQ-1.xlsx", "lat": -21.2477548, "lon": -50.6378483}, {"matricula": "834174-5", "origem": "ARQ-1.xlsx", "lat": -21.2304091, "lon": -50.8703221}, {"matricula": "866813-9", "origem": "ARQ-1.xlsx", "lat": -21.207992, "lon": -50.4390225}, {"matricula": "877671-8", "origem": "ARQ-1.xlsx", "lat": -21.2161431, "lon": -50.398636}, {"matricula": "884835-0", "origem": "ARQ-1.xlsx", "lat": -23.2824177, "lon": -47.7043832}, {"matricula": "926520-8", "origem": "ARQ-1.xlsx", "lat": -20.896505, "lon": -51.3742765}, {"matricula": "966734-6", "origem": "ARQ-1.xlsx", "lat": -21.2479341, "lon": -50.6646726}, {"matricula": "1001704-4", "origem": "ARQ-1.xlsx", "lat": -21.1863779, "lon": -50.4802435}, {"matricula": "1027600-4", "origem": "ARQ-1.xlsx", "lat": -21.214331, "lon": -50.3954623}, {"matricula": "1030454-1", "origem": "ARQ-1.xlsx", "lat": -21.207992, "lon": -50.4390225}, {"matricula": "1047243-9", "origem": "ARQ-1.xlsx", "lat": -21.4098066, "lon": -50.0866973}, {"matricula": "1083431-5", "origem": "ARQ-1.xlsx", "lat": -21.3044555, "lon": -50.3151607}, {"matricula": "1086335-5", "origem": "ARQ-1.xlsx", "lat": -21.2554522, "lon": -50.6450411}, {"matricula": "1086952-7", "origem": "ARQ-1.xlsx", "lat": -21.1817124, "lon": -50.4287637}, {"matricula": "1127185-5", "origem": "ARQ-1.xlsx", "lat": -21.2050827, "lon": -50.4628457}, {"matricula": "1127676-3", "origem": "ARQ-1.xlsx", "lat": -21.1825802, "lon": -50.4131245}, {"matricula": "1146660-4", "origem": "ARQ-1.xlsx", "lat": -21.5075, "lon": -50.5515312}, {"matricula": "1156520-7", "origem": "ARQ-1.xlsx", "lat": -21.188727, "lon": -50.4497023}, {"matricula": "1182002-4", "origem": "ARQ-1.xlsx", "lat": -21.190398, "lon": -50.4504482}, {"matricula": "1185997-2", "origem": "ARQ-1.xlsx", "lat": -20.6399498, "lon": -51.1049307}, {"matricula": "1191885-1", "origem": "ARQ-1.xlsx", "lat": -20.6379076, "lon": -51.1031766}, {"matricula": "1194840-3", "origem": "ARQ-1.xlsx", "lat": -21.207992, "lon": -50.4390225}, {"matricula": "1205660-2", "origem": "ARQ-1.xlsx", "lat": -21.1410189, "lon": -51.1103245}, {"matricula": "1210927-8", "origem": "ARQ-1.xlsx", "lat": -21.197201, "lon": -50.4792782}, {"matricula": "1230557-9", "origem": "ARQ-1.xlsx", "lat": -21.4155421, "lon": -50.0642494}, {"matricula": "1237027-6", "origem": "ARQ-1.xlsx", "lat": -21.2274488, "lon": -50.4554414}, {"matricula": "1256029-8", "origem": "ARQ-1.xlsx", "lat": -21.1890343, "lon": -50.4548845}, {"matricula": "1256392-0", "origem": "ARQ-1.xlsx", "lat": -21.2230369, "lon": -50.8666375}, {"matricula": "1259795-1", "origem": "ARQ-1.xlsx", "lat": -21.4055443, "lon": -50.4750588}, {"matricula": "1259803-3", "origem": "ARQ-1.xlsx", "lat": -21.1866812, "lon": -50.452528}, {"matricula": "1274001-5", "origem": "ARQ-1.xlsx", "lat": -20.6508408, "lon": -51.1132906}, {"matricula": "1282452-0", "origem": "ARQ-1.xlsx", "lat": -21.1363998, "lon": -51.1054785}, {"matricula": "1288815-2", "origem": "ARQ-1.xlsx", "lat": -21.2077691, "lon": -50.3990162}, {"matricula": "1292431-2", "origem": "ARQ-1.xlsx", "lat": -21.0708845, "lon": -50.1413528}, {"matricula": "1297749-2", "origem": "ARQ-1.xlsx", "lat": -20.6355379, "lon": -51.0970382}, {"matricula": "1343320-6", "origem": "ARQ-1.xlsx", "lat": -21.5294708, "lon": -50.5522052}, {"matricula": "1353862-4", "origem": "ARQ-1.xlsx", "lat": -20.9102865, "lon": -51.370502}, {"matricula": "1388874-8", "origem": "ARQ-1.xlsx", "lat": -21.5594631, "lon": -50.448624}, {"matricula": "840589-6", "origem": "ARQ-2.xlsx", "lat": -21.207992, "lon": -50.4390225}, {"matricula": "863623-5", "origem": "ARQ-2.xlsx", "lat": -21.2933046, "lon": -50.3283166}, {"matricula": "1103202-6", "origem": "ARQ-2.xlsx", "lat": -21.1637599, "lon": -51.0514481}, {"matricula": "304056-5", "origem": "ARQ-3.xlsx", "lat": -21.2350353, "lon": -50.4254978}, {"matricula": "333141-0", "origem": "ARQ-3.xlsx", "lat": -21.2134683, "lon": -50.407165}, {"matricula": "714347-2", "origem": "ARQ-3.xlsx", "lat": -21.1231829, "lon": -51.1052589}, {"matricula": "922862-8", "origem": "ARQ-3.xlsx", "lat": -21.034117, "lon": -51.216339}, {"matricula": "991274-2", "origem": "ARQ-3.xlsx", "lat": -21.3814805, "lon": -50.2100452}, {"matricula": "1264184-1", "origem": "ARQ-3.xlsx", "lat": -21.2169237, "lon": -50.4037155}, {"matricula": "1271185-9", "origem": "ARQ-3.xlsx", "lat": -21.2030752, "lon": -50.463173}, {"matricula": "1325590-6", "origem": "ARQ-3.xlsx", "lat": -21.2864134, "lon": -50.3046482}, {"matricula": "221474-0", "origem": "ARQ-4.xlsx", "lat": -21.2970513, "lon": -50.3225686}, {"matricula": "247029-2", "origem": "ARQ-4.xlsx", "lat": -21.186857, "lon": -50.4805366}, {"matricula": "325403-4", "origem": "ARQ-4.xlsx", "lat": -21.2650396, "lon": -50.3188121}, {"matricula": "476549-1", "origem": "ARQ-4.xlsx", "lat": -20.6385177, "lon": -51.1051767}, {"matricula": "542620-0", "origem": "ARQ-4.xlsx", "lat": -21.2476466, "lon": -50.3131947}, {"matricula": "627421-1", "origem": "ARQ-4.xlsx", "lat": -21.2259028, "lon": -50.4426312}, {"matricula": "655866-2", "origem": "ARQ-4.xlsx", "lat": -20.8890121, "lon": -51.3687957}, {"matricula": "677060-6", "origem": "ARQ-4.xlsx", "lat": -21.304076, "lon": -50.3246719}, {"matricula": "715049-3", "origem": "ARQ-4.xlsx", "lat": -20.9057391, "lon": -51.3610873}, {"matricula": "739472-9", "origem": "ARQ-4.xlsx", "lat": -21.2908491, "lon": -50.34144}, {"matricula": "761786-3", "origem": "ARQ-4.xlsx", "lat": -21.2988493, "lon": -50.3146146}, {"matricula": "793368-2", "origem": "ARQ-4.xlsx", "lat": -20.896505, "lon": -51.3742765}, {"matricula": "897935-3", "origem": "ARQ-4.xlsx", "lat": -21.2294073, "lon": -50.4277379}, {"matricula": "929863-9", "origem": "ARQ-4.xlsx", "lat": -21.0607537, "lon": -50.1429434}, {"matricula": "956828-8", "origem": "ARQ-4.xlsx", "lat": -20.6378509, "lon": -51.1052172}, {"matricula": "1001978-4", "origem": "ARQ-4.xlsx", "lat": -20.6378509, "lon": -51.1052172}, {"matricula": "1012482-4", "origem": "ARQ-4.xlsx", "lat": -20.4190727, "lon": -51.3376216}, {"matricula": "1015417-7", "origem": "ARQ-4.xlsx", "lat": -20.8695636, "lon": -51.4877792}, {"matricula": "1073485-3", "origem": "ARQ-4.xlsx", "lat": -21.0349874, "lon": -51.2131693}, {"matricula": "1077493-3", "origem": "ARQ-4.xlsx", "lat": -21.3040898, "lon": -50.3284396}, {"matricula": "1123885-4", "origem": "ARQ-4.xlsx", "lat": -20.6764122, "lon": -50.5523882}, {"matricula": "1130834-3", "origem": "ARQ-4.xlsx", "lat": -20.6358801, "lon": -51.1079088}, {"matricula": "1135145-9", "origem": "ARQ-4.xlsx", "lat": -20.8830864, "lon": -51.3723741}, {"matricula": "1140688-1", "origem": "ARQ-4.xlsx", "lat": -21.261865, "lon": -50.3129085}, {"matricula": "1147935-9", "origem": "ARQ-4.xlsx", "lat": -21.2508802, "lon": -50.6397071}, {"matricula": "1158785-4", "origem": "ARQ-4.xlsx", "lat": -21.207992, "lon": -50.4390225}, {"matricula": "1265288-9", "origem": "ARQ-4.xlsx", "lat": -21.2830545, "lon": -50.3485032}, {"matricula": "1290250-8", "origem": "ARQ-4.xlsx", "lat": -21.065231, "lon": -50.1470968}, {"matricula": "1290825-7", "origem": "ARQ-4.xlsx", "lat": -20.90824, "lon": -51.3704102}, {"matricula": "1312451-6", "origem": "ARQ-4.xlsx", "lat": -21.4268093, "lon": -50.058108}, {"matricula": "1368101-0", "origem": "ARQ-4.xlsx", "lat": -21.2230369, "lon": -50.8666375}, {"matricula": "1434678-7", "origem": "ARQ-4.xlsx", "lat": -21.4232222, "lon": -50.0604324}];
+
+// HTTPS aviso
+(function(){
+  try {
+    const ok = window.isSecureContext && ((location.protocol === "https:") || (location.hostname === "localhost") || (location.hostname === "127.0.0.1"));
+    if (!ok) document.getElementById('httpsWarn').style.display = 'block';
+  } catch(e){}
+})();
+
+// Mapa
+let map = L.map('map', { zoomControl: true }).setView([-21.2, -50.4], 7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+
+// Bolinhas vermelhas (alvos)
+const redStyle = { radius: 6, color: "#d22", fillColor: "#d22", fillOpacity: 0.95, weight: 1 };
+const redMarkers = DATA.map(rec => {
+  const m = L.circleMarker([rec.lat, rec.lon], redStyle).addTo(map);
+  m.bindPopup(`<div><b>Matrícula:</b> ${rec.matricula}<br/><b>ARQUIVO_ORIGEM:</b> ${rec.origem}</div>`);
+  return m;
+});
+
+function boundsAll(extra){
+  const all = redMarkers.map(m => m);
+  if (extra) all.push(extra);
+  if (all.length){
+    const fg = L.featureGroup(all);
+    map.fitBounds(fg.getBounds().pad(0.2));
+  }
+}
+
+// Localização do usuário (verde) — unificado
+let userMarker = null, firstLocate = true;
+const statusBox = document.getElementById('status');
+const locBtn = document.getElementById('locbtn');
+
+function drawUser(lat, lon){
+  if (userMarker){ userMarker.setLatLng([lat, lon]).bringToFront(); return userMarker; }
+  // bolinha verde com borda branca + "pulse"
+  userMarker = L.circleMarker([lat, lon], {radius: 9, color: "#fff", weight: 3, fillColor: "#00a651", fillOpacity: 1.0, className: "pulse"}).addTo(map);
+  userMarker.bindPopup("Sua localização");
+  userMarker.bringToFront();
+  return userMarker;
+}
+
+// Estratégia 1 (inicial): getCurrentPosition (rápida para disparar prompt)
+function tryGCP(){
+  if (!navigator.geolocation) return Promise.reject(new Error("Geolocalização não suportada."));
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve({lat: pos.coords.latitude, lon: pos.coords.longitude}),
+      err => reject(err),
+      { enableHighAccuracy: true, timeout: 9000 }
+    );
+  });
+}
+
+// Estratégia 2: Leaflet map.locate (watch:true)
+function tryLeafletWatch(){
+  return new Promise((resolve, reject) => {
+    let done = false;
+    function ok(e){ if (done) return; done = true; map.off('locationfound', ok); map.off('locationerror', ko); resolve({lat:e.latlng.lat, lon:e.latlng.lng}); }
+    function ko(e){ if (done) return; done = true; map.off('locationfound', ok); map.off('locationerror', ko); reject(e); }
+    map.once('locationfound', ok);
+    map.once('locationerror', ko);
+    try { map.locate({ setView:false, watch:true, enableHighAccuracy:true, timeout:10000, maximumAge:0 }); }
+    catch(e){ ko(e); }
+  });
+}
+
+// Estratégia 3: watchPosition contínuo
+function tryWatchPosition(){
+  if (!navigator.geolocation) return;
+  try {
+    navigator.geolocation.watchPosition(
+      pos => drawUser(pos.coords.latitude, pos.coords.longitude),
+      _err => {},
+      { enableHighAccuracy:true, maximumAge: 5000 }
+    );
+  } catch(e){}
+}
+
+async function enableLocationFlow(){
+  const secure = window.isSecureContext && ((location.protocol === "https:") || (location.hostname === "localhost") || (location.hostname === "127.0.0.1"));
+  if (!secure){
+    document.getElementById('httpsWarn').style.display = 'block';
+    alert("Para compartilhar sua localização, abra este mapa via HTTPS (cadeado) ou localhost.");
+    return;
+  }
+  statusBox.style.display = "block";
+  statusBox.textContent = "Ativando localização...";
+
+  // Permissions API para lidar com 'denied' de forma clara
+  try {
+    if (navigator.permissions && navigator.permissions.query){
+      const p = await navigator.permissions.query({ name: 'geolocation' });
+      if (p.state === 'denied'){
+        statusBox.textContent = "Permissão negada. Habilite a localização nas permissões do navegador e recarregue.";
+        return;
+      }
+    }
+  } catch(e){}
+
+  // Tenta GCP primeiro; se falhar, tenta Leaflet; depois liga o watchPosition
+  try {
+    const p1 = await tryGCP();
+    const m = drawUser(p1.lat, p1.lon);
+    if (firstLocate){ boundsAll(m); firstLocate = false; }
+    statusBox.textContent = "Localização obtida.";
+  } catch(e1){
+    try {
+      const p2 = await tryLeafletWatch();
+      const m = drawUser(p2.lat, p2.lon);
+      if (firstLocate){ boundsAll(m); firstLocate = false; }
+      statusBox.textContent = "Localização ativa.";
+    } catch(e2){
+      statusBox.textContent = "Não foi possível obter automaticamente (" + (e2.message||e1.message) + ").";
+    }
+  }
+  // sempre tenta acompanhar
+  tryWatchPosition();
+}
+
+// Enquadra alvos e tenta automaticamente ao abrir (HTTPS/localhost)
+boundsAll();
+window.addEventListener('load', () => {
+  const secure = window.isSecureContext && ((location.protocol === "https:") || (location.hostname === "localhost") || (location.hostname === "127.0.0.1"));
+  if (secure) enableLocationFlow();
+});
+
+// Botão sempre visível
+locBtn.addEventListener('click', () => enableLocationFlow());
+</script>
+</body>
+</html>
